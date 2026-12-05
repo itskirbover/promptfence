@@ -1,6 +1,6 @@
 # Binaries
-promptfence
-promptfence.exe
+/promptfence
+/promptfence.exe
 bin/
 dist/
 
