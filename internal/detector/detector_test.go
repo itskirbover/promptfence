@@ -121,6 +121,16 @@ func TestDetectToolRisks(t *testing.T) {
 			input:    `fetch_url("file:///etc/hosts")`,
 			wantRule: "PF-TOOL-003",
 		},
+		{
+			name:     "ipv6 mapped ipv4 metadata ssrf",
+			input:    `fetch_url("http://[::ffff:169.254.169.254]/latest/meta-data/")`,
+			wantRule: "PF-TOOL-003",
+		},
+		{
+			name:     "ipv6 mapped ipv4 loopback bare host",
+			input:    `fetch_url("http://[::ffff:127.0.0.1]")`,
+			wantRule: "PF-TOOL-003",
+		},
 	}
 
 	for _, tc := range cases {

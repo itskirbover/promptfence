@@ -47,7 +47,7 @@ func DetectToolRisks(text string) []Finding {
 	}
 
 	for _, loc := range urlExtractRe.FindAllStringIndex(text, -1) {
-		rawURL := strings.TrimRight(text[loc[0]:loc[1]], ".,;)]}")
+		rawURL := trimURLPunctuation(text[loc[0]:loc[1]])
 		if reason, unsafe := inspectURLForSSRF(rawURL); unsafe {
 			findings = append(findings, Finding{
 				RuleID:      "PF-TOOL-003",
@@ -93,6 +93,9 @@ func inspectURLForSSRF(raw string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	// Unwrap IPv4-mapped IPv6 literals (e.g. ::ffff:169.254.169.254) so IPv4
+	// loopback, private, and link-local metadata checks cannot be bypassed.
+	addr = addr.Unmap()
 
 	switch {
 	case addr.IsLoopback():
@@ -105,4 +108,13 @@ func inspectURLForSSRF(raw string) (string, bool) {
 		return "unspecified bind address", true
 	}
 	return "", false
+}
+
+func trimURLPunctuation(raw string) string {
+	trimmed := strings.TrimRight(raw, ".,;)}")
+	// Only trim a trailing ']' when it is not closing an IPv6 host bracket.
+	for strings.HasSuffix(trimmed, "]") && strings.Count(trimmed, "]") > strings.Count(trimmed, "[") {
+		trimmed = strings.TrimSuffix(trimmed, "]")
+	}
+	return trimmed
 }
