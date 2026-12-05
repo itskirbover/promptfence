@@ -47,7 +47,7 @@ var confusables = map[rune]rune{
 }
 
 var (
-	base64TokenRe = regexp.MustCompile(`(?:^|[^A-Za-z0-9+/=])([A-Za-z0-9+/]{16,}={0,2})(?:$|[^A-Za-z0-9+/=])`)
+	base64TokenRe = regexp.MustCompile(`(?:^|[^A-Za-z0-9+/_=-])([A-Za-z0-9+/_-]{16,}={0,2})(?:$|[^A-Za-z0-9+/_=-])`)
 	hexTokenRe    = regexp.MustCompile(`\b(?:0x)?([0-9a-fA-F]{24,})\b`)
 )
 
@@ -128,11 +128,11 @@ func extractEncodedPayloads(text string) []DecodedPayload {
 
 	for _, match := range base64TokenRe.FindAllStringSubmatch(text, -1) {
 		tok := match[1]
-		if _, dup := seen[tok]; dup {
+		if _, dup := seen[tok]; dup || !looksLikeBase64(tok) {
 			continue
 		}
-		decoded, err := base64.StdEncoding.DecodeString(tok)
-		if err != nil {
+		decoded, ok := decodeBase64Any(tok)
+		if !ok {
 			continue
 		}
 		if isMostlyPrintableASCII(decoded) {
@@ -168,6 +168,29 @@ func extractEncodedPayloads(text string) []DecodedPayload {
 	}
 
 	return payloads
+}
+
+func looksLikeBase64(tok string) bool {
+	if strings.ContainsAny(tok, "+/=_") || strings.ContainsAny(tok, "0123456789") {
+		return true
+	}
+	// Pure ASCII letter tokens without digits/symbols are usually identifiers, not Base64.
+	return false
+}
+
+func decodeBase64Any(tok string) ([]byte, bool) {
+	encoders := []*base64.Encoding{
+		base64.StdEncoding,
+		base64.RawStdEncoding,
+		base64.URLEncoding,
+		base64.RawURLEncoding,
+	}
+	for _, enc := range encoders {
+		if b, err := enc.DecodeString(tok); err == nil {
+			return b, true
+		}
+	}
+	return nil, false
 }
 
 func isMostlyPrintableASCII(b []byte) bool {
