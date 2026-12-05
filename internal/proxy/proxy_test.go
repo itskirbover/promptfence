@@ -89,3 +89,30 @@ func TestProxyAllowBlockRedactAndAudit(t *testing.T) {
 		t.Fatalf("expected 3 audit lines, got %d:\n%s", len(lines), string(auditRaw))
 	}
 }
+
+func TestProxyBodyLimitReturns413(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Fatal("oversized request should not reach upstream")
+	}))
+	defer upstream.Close()
+
+	srv, err := New(Config{
+		UpstreamURL:  upstream.URL,
+		MaxBodyBytes: 64,
+	})
+	if err != nil {
+		t.Fatalf("proxy.New failed: %v", err)
+	}
+	defer func() { _ = srv.Close() }()
+
+	largeBody := `{"prompt":"` + strings.Repeat("a", 128) + `"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/generate", bytes.NewBufferString(largeBody))
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 for oversized body, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), "promptfence_payload_too_large") {
+		t.Fatalf("expected structured JSON error, got %q", rec.Body.String())
+	}
+}
