@@ -47,7 +47,7 @@ var confusables = map[rune]rune{
 }
 
 var (
-	base64TokenRe = regexp.MustCompile(`\b[A-Za-z0-9+/]{16,}={0,2}\b`)
+	base64TokenRe = regexp.MustCompile(`(?:^|[^A-Za-z0-9+/=])([A-Za-z0-9+/]{16,}={0,2})(?:$|[^A-Za-z0-9+/=])`)
 	hexTokenRe    = regexp.MustCompile(`\b(?:0x)?([0-9a-fA-F]{24,})\b`)
 )
 
@@ -126,7 +126,8 @@ func extractEncodedPayloads(text string) []DecodedPayload {
 	var payloads []DecodedPayload
 	seen := make(map[string]struct{})
 
-	for _, tok := range base64TokenRe.FindAllString(text, -1) {
+	for _, match := range base64TokenRe.FindAllStringSubmatch(text, -1) {
+		tok := match[1]
 		if _, dup := seen[tok]; dup {
 			continue
 		}
