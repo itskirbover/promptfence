@@ -1,0 +1,10 @@
+{
+  "block_threshold": 0.60,
+  "warn_threshold": 0.30,
+  "ml_weight": 0.55,
+  "enable_ml": true,
+  "enable_injection": true,
+  "enable_secrets": true,
+  "enable_tool_guard": true,
+  "block_on_critical": true
+}

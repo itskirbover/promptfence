@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        go-version: ["1.23", "1.24"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go-version }}
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test (Linux/macOS with race detector)
+        if: runner.os != 'Windows'
+        run: go test -v -race ./...
+
+      - name: Test (Windows)
+        if: runner.os == 'Windows'
+        run: go test -v ./...
+
+      - name: Build CLI binary
+        run: go build ./cmd/promptfence
+
+      - name: Run offline ML eval smoke check
+        run: go run ./cmd/promptfence eval
