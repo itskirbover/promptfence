@@ -5,6 +5,7 @@ package proxy
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,12 +21,15 @@ import (
 	"github.com/itskirbover/promptfence/internal/engine"
 )
 
+const defaultMaxBodyBytes int64 = 2 << 20 // 2 MiB
+
 // Config controls the local security proxy behavior.
 type Config struct {
 	UpstreamURL   string
 	RedactSecrets bool
 	WarnOnly      bool
 	AuditLogPath  string
+	MaxBodyBytes  int64
 	Engine        *engine.Engine
 }
 
@@ -62,6 +66,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Engine == nil {
 		cfg.Engine = engine.New(engine.DefaultPolicy(), nil)
+	}
+	if cfg.MaxBodyBytes <= 0 {
+		cfg.MaxBodyBytes = defaultMaxBodyBytes
 	}
 
 	var auditFile io.WriteCloser
@@ -114,9 +121,30 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	r.Body = http.MaxBytesReader(w, r.Body, s.cfg.MaxBodyBytes)
 	bodyBytes, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "failed to read request body", http.StatusBadRequest)
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error": map[string]any{
+					"type":      "promptfence_payload_too_large",
+					"message":   "Request body exceeds maximum allowed size",
+					"max_bytes": s.cfg.MaxBodyBytes,
+				},
+			})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": map[string]any{
+				"type":    "promptfence_bad_request",
+				"message": "Failed to read request body",
+			},
+		})
 		return
 	}
 	_ = r.Body.Close()
