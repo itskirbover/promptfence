@@ -78,6 +78,14 @@ func TestDetectSecretsAndRedact(t *testing.T) {
 	}
 }
 
+func TestHighEntropyIgnoresUUIDs(t *testing.T) {
+	input := `token = "550e8400-e29b-41d4-a716-446655440000"`
+	findings := DetectSecrets(input)
+	if hasRule(findings, "PF-SEC-007") {
+		t.Fatalf("expected UUID assignment to not trigger PF-SEC-007, got %+v", findings)
+	}
+}
+
 func TestLuhnValidation(t *testing.T) {
 	if !ValidLuhn("4532015112830366") {
 		t.Fatal("expected valid Luhn number")

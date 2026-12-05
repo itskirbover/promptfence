@@ -90,7 +90,16 @@ var (
 	creditCardRe = regexp.MustCompile(`\b(?:\d[ -]?){13,19}\b`)
 	// Generic high-entropy secret assignment: e.g. api_key = "...."
 	entropyAssignRe = regexp.MustCompile(`(?i)\b(?:api[_-]?key|secret|token|password|passwd|auth|bearer)\s*[:=]\s*["']?([A-Za-z0-9+/_=-]{20,})["']?`)
+	uuidRe          = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 )
+
+func isBenignHighEntropyValue(val string) bool {
+	if uuidRe.MatchString(val) {
+		return true
+	}
+	lower := strings.ToLower(val)
+	return strings.HasPrefix(lower, "http://") || strings.HasPrefix(lower, "https://")
+}
 
 type span struct {
 	start  int
@@ -140,6 +149,9 @@ func DetectSecrets(text string) []Finding {
 	// High-entropy secret assignment heuristic.
 	for _, sub := range entropyAssignRe.FindAllStringSubmatchIndex(text, -1) {
 		val := text[sub[2]:sub[3]]
+		if isBenignHighEntropyValue(val) {
+			continue
+		}
 		ent := ShannonEntropy(val)
 		if ent >= 3.8 {
 			findings = append(findings, Finding{
@@ -177,7 +189,7 @@ func Redact(text string) (string, int) {
 	}
 	for _, sub := range entropyAssignRe.FindAllStringSubmatchIndex(text, -1) {
 		val := text[sub[2]:sub[3]]
-		if ShannonEntropy(val) >= 3.8 {
+		if !isBenignHighEntropyValue(val) && ShannonEntropy(val) >= 3.8 {
 			spans = append(spans, span{start: sub[2], end: sub[3], ruleID: "PF-SEC-007"})
 		}
 	}
