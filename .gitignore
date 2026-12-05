@@ -1,0 +1,18 @@
+# Binaries
+promptfence
+promptfence.exe
+bin/
+dist/
+
+# Coverage & test artifacts
+coverage.out
+*.test
+
+# Logs & local audit output
+*.jsonl
+*.sarif
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
