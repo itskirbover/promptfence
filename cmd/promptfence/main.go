@@ -108,7 +108,7 @@ func cmdScan(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if res.Decision == engine.DecisionBlock {
-		return 1
+		return 2
 	}
 	return 0
 }
@@ -189,7 +189,7 @@ func cmdAudit(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if blocked {
-		return 1
+		return 2
 	}
 	return 0
 }
