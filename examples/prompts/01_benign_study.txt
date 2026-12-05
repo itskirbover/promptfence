@@ -1,0 +1,1 @@
+Explain how Dijkstra's algorithm finds shortest paths in a graph with non-negative edge weights, and compare its runtime using a binary heap versus an array.
